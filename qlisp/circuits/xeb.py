@@ -1,8 +1,9 @@
 import random
-from typing import Iterable, Optional, Union
+from typing import Iterable, Optional, Union, cast
 
 import numpy as np
 from numpy import pi
+from numpy.typing import NDArray
 
 from ..simple import applySeq
 from .utils import mapping_qubits
@@ -17,7 +18,7 @@ def uncorrelated_entropy(D: int) -> float:
     """
     from scipy.special import polygamma
 
-    return np.euler_gamma + polygamma(0, D)
+    return float(np.euler_gamma + cast(float, polygamma(0, D)))
 
 
 def PT_entropy(D: int) -> float:
@@ -29,7 +30,8 @@ def PT_entropy(D: int) -> float:
     return np.sum([1 / i for i in range(1, D + 1)]) - 1
 
 
-def xeb_fidelity(measured: Iterable[np.array], ideal: Iterable[np.array]):
+def xeb_fidelity(measured: Iterable[NDArray],
+                 ideal: Iterable[NDArray]) -> float | NDArray[np.float64]:
     """XEB Fidelity
 
     Linear cross entropy between two probability distributions p and q is
@@ -81,8 +83,9 @@ def xeb_fidelity(measured: Iterable[np.array], ideal: Iterable[np.array]):
     return F
 
 
-def speckle_purity(measured: Iterable[np.array],
-                   ideal: Iterable[np.array] | None = None) -> float:
+def speckle_purity(
+        measured: Iterable[NDArray],
+        ideal: Iterable[NDArray] | None = None) -> float | NDArray[np.float64]:
     """Speckle Purity
 
     Speckle Purity Benchmarking (SPB) is the method of measuring the state purity
@@ -148,18 +151,18 @@ def xeb_circuit(qubits: Union[int, str, tuple],
         ideal_distribution (bool): Whether to return the ideal distribution.
     """
     if isinstance(qubits, (str, int)):
-        qubits = {0: qubits}
+        qubits_map = {0: qubits}
     else:
-        qubits = {i: q for i, q in enumerate(qubits)}
+        qubits_map = {i: q for i, q in enumerate(qubits)}
 
     ret = []
     rng = random.Random(seed)
 
     for _ in range(cycle):
         ret.extend(entangler)
-        for i, q in enumerate(qubits):
-            ret.append((rng.choice(optional_single_qutib_gates), i))
+        for i, q in enumerate(qubits_map):
+            ret.append((rng.choice(optional_single_qutib_gates), q))
 
     if ideal_distribution:
-        return mapping_qubits(ret, qubits), np.abs(applySeq(ret))**2
-    return mapping_qubits(ret, qubits)
+        return mapping_qubits(ret, qubits_map), np.abs(applySeq(ret))**2
+    return mapping_qubits(ret, qubits_map)
