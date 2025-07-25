@@ -4,6 +4,7 @@ from typing import Sequence
 import numpy as np
 
 from qlisp.clifford import CliffordGroup, Cycles
+from qlisp.clifford.group import TwoQubitCliffordGateType
 from qlisp.clifford.utils import (one_qubit_clifford_seq,
                                   two_qubit_clifford_circuit)
 
@@ -44,11 +45,12 @@ def one_qubit_rb(cycles: int,
     return circ
 
 
-def two_qubit_rb(cycles: int,
-                 interleaved: list = [],
-                 allowed_two_qubit_gates: Sequence[str] = ('CZ', 'CX', 'iSWAP',
-                                                           'SWAP'),
-                 seed: int | None = None) -> list:
+def two_qubit_rb(
+        cycles: int,
+        interleaved: list = [],
+        allowed_two_qubit_gates: Sequence[TwoQubitCliffordGateType] = (
+            'CZ', 'Cnot', 'iSWAP', 'SWAP'),
+        seed: int | None = None) -> list:
     """
     Generate a random two qubit RB circuit.
 
@@ -88,7 +90,7 @@ def two_qubit_rb(cycles: int,
 def n_qubit_rb(n: int,
                cycles: int,
                interleaved: list = [],
-               two_qubit_gate='CZ',
+               two_qubit_gate: TwoQubitCliffordGateType = 'CZ',
                seed=None):
     """
     Generate a random n qubit RB circuit.
@@ -145,7 +147,9 @@ def circuit_one_qubit_rb(qubits,
         interleaved = []
 
     circs = []
-    if isinstance(seeds, (int, np.int_)):
+    if seeds is None:
+        seeds = np.random.randint(0, 0xffffffff, len(qubits))
+    elif isinstance(seeds, (int, np.integer)):
         seeds = [seeds] * len(qubits)
     for q, seed in zip(qubits, seeds):
         circs.append(
@@ -160,16 +164,19 @@ def circuit_one_qubit_rb(qubits,
     return circ
 
 
-def circuit_two_qubit_rb(pairs,
-                         cycles: int,
-                         interleaved: list | None = None,
-                         allowed_two_qubit_gates: Sequence[str] = ('CZ', ),
-                         seeds=None):
+def circuit_two_qubit_rb(
+        pairs,
+        cycles: int,
+        interleaved: list | None = None,
+        allowed_two_qubit_gates: Sequence[TwoQubitCliffordGateType] = ('CZ', ),
+        seeds=None):
     if interleaved is None:
         interleaved = []
 
     circs = []
-    if isinstance(seeds, (int, np.int_)):
+    if seeds is None:
+        seeds = np.random.randint(0, 0xffffffff, len(pairs))
+    elif isinstance(seeds, (int, np.integer)):
         seeds = [seeds] * len(pairs)
     for pair, seed in zip(pairs, seeds):
         circs.append(
@@ -186,7 +193,7 @@ def circuit_two_qubit_rb(pairs,
 def circuit_rb(qubit_groups: list[list[str | int]],
                cycles: int,
                interleaved: list | None = None,
-               two_qubit_gate='CZ',
+               two_qubit_gate: TwoQubitCliffordGateType = 'CZ',
                seeds=None):
     """
     Generate random RB circuits.
@@ -217,7 +224,9 @@ def circuit_rb(qubit_groups: list[list[str | int]],
         interleaved_qubits.update(*qubits)
 
     circs = []
-    if isinstance(seeds, (int, np.int_)) or seeds is None:
+    if seeds is None:
+        seeds = np.random.randint(0, 0xffffffff, len(qubit_groups))
+    elif isinstance(seeds, (int, np.integer)):
         seeds = [seeds] * len(qubit_groups)
     for qubits, seed in zip(qubit_groups, seeds):
         if len(qubits) == 1:
