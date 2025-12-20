@@ -5,10 +5,10 @@ from typing import Callable
 
 import numpy as np
 
-from .matricies import (CR, CX, CZ, SWAP, A, B, H, INViSWAP, INVSQiSWAP, M, S,
-                        Sdag, SQiSWAP, T, Tdag, U, Unitary, fSim, iSWAP,
-                        make_immutable, rfUnitary, sigmaI, sigmaX, sigmaY,
-                        sigmaZ)
+from .matricies import (CCX, CR, CSWAP, CX, CZ, RCCX, SWAP, A, B, CfSWAP, H,
+                        INViSWAP, INVSQiSWAP, M, S, Sdag, SQiSWAP, T, Tdag, U,
+                        Unitary, fSim, iSWAP, make_immutable, rfUnitary,
+                        sigmaI, sigmaX, sigmaY, sigmaZ)
 
 _clifford_groups = {}
 _matrix_of_gates: dict[str, tuple[Callable | np.ndarray, int, str]] = {}
@@ -58,20 +58,20 @@ def clifford_gate(gate: str) -> tuple[np.ndarray, int]:
         return _clifford_groups[N].permutation_to_matrix(perm), N
 
 
-def gate2mat(gate, ignores=[]):
-    if isinstance(gate, str) and gate in _matrix_of_gates:
-        if callable(_matrix_of_gates[gate][0]):
-            mat = _matrix_of_gates[gate][0]()
+def gate2mat(gate, ignores=[], matrix_of_gates=_matrix_of_gates):
+    if isinstance(gate, str) and gate in matrix_of_gates:
+        if callable(matrix_of_gates[gate][0]):
+            mat = matrix_of_gates[gate][0]()
         else:
-            mat = _matrix_of_gates[gate][0]
-        N = _matrix_of_gates[gate][1]
+            mat = matrix_of_gates[gate][0]
+        N = matrix_of_gates[gate][1]
         if N is None:
             N = round(np.log2(mat.shape[0]))
         return mat, N
-    elif isinstance(gate, tuple) and gate[0] in _matrix_of_gates:
-        if callable(_matrix_of_gates[gate[0]][0]):
-            mat = _matrix_of_gates[gate[0]][0](*gate[1:])
-            N = _matrix_of_gates[gate[0]][1]
+    elif isinstance(gate, tuple) and gate[0] in matrix_of_gates:
+        if callable(matrix_of_gates[gate[0]][0]):
+            mat = matrix_of_gates[gate[0]][0](*gate[1:])
+            N = matrix_of_gates[gate[0]][1]
             if N is None:
                 N = round(np.log2(mat.shape[0]))
             return mat, N
@@ -82,7 +82,7 @@ def gate2mat(gate, ignores=[]):
     elif is_clifford_gate(gate):
         return clifford_gate(gate)
     elif gate_name(gate) == 'C':
-        U, N = gate2mat(gate[1])
+        U, N = gate2mat(gate[1], matrix_of_gates=matrix_of_gates)
         ret = np.eye(2 * U.shape[0], dtype=complex)
         ret[U.shape[0]:, U.shape[0]:] = U
         return ret, N + 1
@@ -144,8 +144,14 @@ def reduceSubspace(targets, N, inputMat, func, args):
     return inputMat
 
 
-def _apply_gate(gate, inputMat, unitary_process, qubits, N, ignores=[]):
-    U, n = gate2mat(gate, ignores)
+def _apply_gate(gate,
+                inputMat,
+                unitary_process,
+                qubits,
+                N,
+                ignores=[],
+                matrix_of_gates=_matrix_of_gates):
+    U, n = gate2mat(gate, ignores, matrix_of_gates=matrix_of_gates)
     if n == 0:
         return
     if len(qubits) == n and all(isinstance(qubit, int) for qubit in qubits):
@@ -179,7 +185,11 @@ def _decohherence_process(rho, Gamma_t, gamma_t):
     return np.array([[rho00, rho01], [rho10, rho11]])
 
 
-def applySeq(seq, psi0=None, ignores=[]):
+def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
+    if extra_gates is None:
+        matrix_of_gates = _matrix_of_gates
+    else:
+        matrix_of_gates = {**_matrix_of_gates, **extra_gates}
 
     def _set_vector_to_rho(psi):
         psi = psi.reshape(-1, 1).conj() @ psi.reshape(1, -1)
@@ -237,12 +247,23 @@ def applySeq(seq, psi0=None, ignores=[]):
             reduceSubspace(qubits, N, psi, _decohherence_process,
                            (Gamma_t, gamma_t))
         else:
-            _apply_gate(gate, psi, unitary_process, qubits, N, ignores)
+            _apply_gate(gate,
+                        psi,
+                        unitary_process,
+                        qubits,
+                        N,
+                        ignores,
+                        matrix_of_gates=matrix_of_gates)
 
     return psi
 
 
-def seq2mat(seq, U=None, ignores=[]):
+def seq2mat(seq, U=None, ignores=[], extra_gates=None):
+    if extra_gates is None:
+        matrix_of_gates = _matrix_of_gates
+    else:
+        matrix_of_gates = {**_matrix_of_gates, **extra_gates}
+
     I = np.eye(2, dtype=complex)
     if U is None:
         U = np.eye(2, dtype=complex)
@@ -265,11 +286,17 @@ def seq2mat(seq, U=None, ignores=[]):
             raise ValueError(
                 'Measure and Reset must be applied to a state vector')
         else:
-            _apply_gate(gate, U, unitary_process, qubits, N, ignores)
+            _apply_gate(gate,
+                        U,
+                        unitary_process,
+                        qubits,
+                        N,
+                        ignores,
+                        matrix_of_gates=matrix_of_gates)
     return U
 
 
-def measure(circ=[], rho0=None, A=None):
+def measure(circ=[], rho0=None, A=None, extra_gates=None):
     """
     Measure the state of quantum circuit.
 
@@ -282,12 +309,13 @@ def measure(circ=[], rho0=None, A=None):
         np.ndarray, probability of each state.
     """
     if rho0 is None:
-        U = seq2mat(circ)
+        U = seq2mat(circ, extra_gates=extra_gates)
         rho0 = np.zeros_like(U)
         rho0[0, 0] = 1
     else:
         N = round(np.log2(rho0.shape[0]))
-        U = seq2mat(circ + [('I', q) for q in range(N)])
+        U = seq2mat(circ + [('I', q) for q in range(N)],
+                    extra_gates=extra_gates)
     rho = U @ rho0 @ U.T.conj()
     if A is None:
         return np.diag(rho).real
@@ -348,3 +376,9 @@ regesterGateMatrix('M', M)
 # non-clifford
 regesterGateMatrix('SQiSWAP', SQiSWAP)
 regesterGateMatrix('-SQiSWAP', INVSQiSWAP)
+
+# three qubits
+regesterGateMatrix('CCX', CCX)
+regesterGateMatrix('RCCX', RCCX)
+regesterGateMatrix('CSWAP', CSWAP)
+regesterGateMatrix('CfSWAP', CfSWAP)
