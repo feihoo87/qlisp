@@ -3,7 +3,7 @@ import itertools
 
 import numpy as np
 
-from ..simple import applySeq, seq2mat
+from ..simple import seq2mat
 from .utils import one_qubit_clifford_seq
 
 baises = [
@@ -14,6 +14,13 @@ baises = [
 ]
 
 baises_labels = "IXYZ"
+
+baises_dict = {
+    'I': np.array([[1, 0], [0, 1]]),
+    'X': np.array([[0, 1], [1, 0]]),
+    'Y': np.array([[0, -1j], [1j, 0]]),
+    'Z': np.array([[1, 0], [0, -1]]),
+}
 
 
 def Pauli_group_elements(N):
@@ -28,11 +35,16 @@ def Pauli_group_elements(N):
     matrices = []
     for (index, ops) in zip(itertools.product(range(4), repeat=N),
                             itertools.product(baises_labels, repeat=N)):
-        P = functools.reduce(np.kron, [baises[i] for i in index])
+        P = functools.reduce(np.kron, (baises[i] for i in index))
         label = ''.join(ops)
         labels.extend([(0, label), (2, label)])
         matrices.extend([P, -P])
-    return labels, np.array(matrices)
+    return labels, matrices
+
+
+def Pauli_matrix(sign, string):
+    return 1j**sign * functools.reduce(np.kron,
+                                       (baises_dict[c] for c in string))
 
 
 def gen_rules(C):
@@ -63,19 +75,19 @@ def gen_rules(C):
     N = round(np.log2(C.shape[0]))
 
     labels, matrices = Pauli_group_elements(N)
-    matrices2 = np.einsum("ij,...jk,kl", C, matrices, C.T.conj())
+    matrices2 = np.einsum("ij,...jk,kl", C, np.asarray(matrices), C.T.conj())
 
     ret = {}
-    for (sign, label), M in zip(labels, matrices2):
-        if sign != 0:
-            continue
-        for i, M2 in enumerate(matrices):
-            if np.allclose(M, M2):
-                if labels[i] != (0, label):
-                    ret[label] = labels[i]
+    for (_, label_in_str), M_out in zip(labels[::2], matrices2[::2]):
+        for i, (label, M) in enumerate(zip(labels, matrices)):
+            if np.allclose(M, M_out):
+                if label != (0, label_in_str):
+                    ret[label_in_str] = label
                 break
         else:
             raise ValueError(f'C is not a Clifford gate. {C}')
+        del labels[i]
+        del matrices[i]
     return ret
 
 
@@ -119,16 +131,26 @@ def extend_destablizers(destablizers, N):
 
 
 def stablizer_state(stablizers):
+    """
+    Compute the stabilizer state of a given list of stablizers.
+
+    The stabilizer state is computed as follows:
+    rho = prod_{s in stablizers} (P_s + I) / 2
+    where P_s is the Pauli matrix corresponding to the stabilizer s.
+
+    Parameters:
+        stablizers: a list of tuples of the form (sign, string)
+
+    Returns:
+        a numpy array representing the stabilizer state
+    """
     N = len(stablizers[0][1])
 
-    psi = np.zeros(2**N, dtype=complex)
-    psi[0] = 1
-
+    rho = np.eye(2**N, dtype=complex)
     for sign, string in stablizers:
-        psi = 1j**sign / 2 * applySeq([(op, i) for i, op in enumerate(string)],
-                                      psi0=psi.copy()) + psi / 2
-
-    return psi
+        rho = Pauli_matrix(sign, string) @ rho / 2 + rho / 2
+    i = np.nonzero(np.diag(rho))[0][0]
+    return rho[:, i] / np.sqrt(rho[i, i])
 
 
 def pauli_mul(p1, p2):
