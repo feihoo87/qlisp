@@ -191,7 +191,7 @@ def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
     else:
         matrix_of_gates = {**_matrix_of_gates, **extra_gates}
 
-    def _set_vector_to_rho(psi):
+    def _vector_to_rho(psi):
         psi = psi.reshape(-1, 1).conj() @ psi.reshape(1, -1)
         unitary_process = lambda psi, U: U @ psi @ U.T.conj()
         return psi, unitary_process, np.array([[1, 0], [0, 0]])
@@ -207,7 +207,7 @@ def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
     unitary_process = lambda psi, U: U @ psi
 
     if psi.ndim == 2:
-        psi, unitary_process, psi0 = _set_vector_to_rho(psi)
+        psi, unitary_process, psi0 = _vector_to_rho(psi)
 
     for gate, *qubits in seq:
         if len(qubits) == 1 and isinstance(qubits[0], tuple):
@@ -237,7 +237,7 @@ def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
             else:
                 p1 = 0.0
         if gate_name(gate) in ['Measure', 'Reset', 'Delay'] and psi.ndim == 1:
-            psi, unitary_process, psi0 = _set_vector_to_rho(psi)
+            psi, unitary_process, psi0 = _vector_to_rho(psi)
 
         if gate_name(gate) == 'Measure':
             reduceSubspace(qubits, N, psi, _measure_process, ())
