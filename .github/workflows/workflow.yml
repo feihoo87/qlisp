@@ -16,7 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.14t']
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Build portable x86_64 wheels on a baseline runner with a generic CPU target.
+        os: [ubuntu-24.04, windows-latest, macos-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -43,7 +44,7 @@ jobs:
         pip install build setuptools wheel twine
         python setup.py sdist bdist_wheel
     - name: Repair package
-      if: ${{ matrix.os == 'ubuntu-latest' }}
+      if: ${{ runner.os == 'Linux' }}
       run: |
         pip install auditwheel
         wheel_file=dist/*.whl
