@@ -8,3 +8,5 @@ from .matricies import (CR, CX, CZ, SWAP, A, B, BellPhiM, BellPhiP, BellPsiM,
                         sigmaP, sigmaX, sigmaY, sigmaZ,
                         synchronize_global_phase)
 from .simple import applySeq, measure, regesterGateMatrix, seq2mat
+
+from .layers import U3, X_all, bind_layers, expand_layers, idle, layer, param, read

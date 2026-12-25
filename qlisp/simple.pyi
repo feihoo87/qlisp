@@ -10,11 +10,11 @@ def regesterGateMatrix(gate: str,
     ...
 
 
-def applySeq(seq: list[tuple], psi0=None, ignores:list[str]=...) -> np.ndarray:
+def applySeq(seq: list[tuple], psi0=None, ignores:list[str]=..., extra_gates=None, *, order=None, patterns=None, parameters=None) -> np.ndarray:
     ...
 
 
-def seq2mat(seq: list[tuple], U=None, ignores:list[str]=...) -> np.ndarray:
+def seq2mat(seq: list[tuple], U=None, ignores:list[str]=..., extra_gates=None, *, order=None, patterns=None, parameters=None) -> np.ndarray:
     ...
 
 

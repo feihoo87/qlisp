@@ -185,7 +185,13 @@ def _decohherence_process(rho, Gamma_t, gamma_t):
     return np.array([[rho00, rho01], [rho10, rho11]])
 
 
-def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
+def applySeq(seq, psi0=None, ignores=[], extra_gates=None, *,
+             order=None, patterns=None, parameters=None):
+    if order is not None:
+        from .layers import expand_layers
+        seq = expand_layers(seq, order, patterns, parameters)
+    elif patterns is not None or parameters is not None:
+        raise ValueError("Layer simulation requires an explicit register order")
     if extra_gates is None:
         matrix_of_gates = _matrix_of_gates
     else:
@@ -258,7 +264,13 @@ def applySeq(seq, psi0=None, ignores=[], extra_gates=None):
     return psi
 
 
-def seq2mat(seq, U=None, ignores=[], extra_gates=None):
+def seq2mat(seq, U=None, ignores=[], extra_gates=None, *,
+             order=None, patterns=None, parameters=None):
+    if order is not None:
+        from .layers import expand_layers
+        seq = expand_layers(seq, order, patterns, parameters)
+    elif patterns is not None or parameters is not None:
+        raise ValueError("Layer simulation requires an explicit register order")
     if extra_gates is None:
         matrix_of_gates = _matrix_of_gates
     else:
@@ -328,6 +340,7 @@ regesterGateMatrix('u1', lambda p: U(theta=0, phi=0, lambda_=p), 1)
 regesterGateMatrix('u2', lambda phi, lam: U(np.pi / 2, phi, lam), 1)
 regesterGateMatrix('u3', U, 1)
 regesterGateMatrix('P', lambda p=np.pi / 2: U(theta=0, phi=0, lambda_=p), 1)
+regesterGateMatrix('VZ', lambda p: U(theta=0, phi=0, lambda_=p), 1)
 regesterGateMatrix('rfUnitary', rfUnitary, 1)
 regesterGateMatrix('R', lambda phi: rfUnitary(np.pi / 2, phi), 1)
 regesterGateMatrix('Rx', partial(rfUnitary, phi=0), 1)
