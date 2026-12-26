@@ -54,3 +54,16 @@ def test_vz_and_broadcast():
     assert abs(np.vdot(ref, seq2mat([U3("H")], order=ORDER))) / 8 == pytest.approx(1.0)
     with pytest.raises(ValueError, match="terminate"):
         applySeq([read, U3("H")], order=ORDER)
+
+def test_parallel_r_broadcast_and_register_order():
+    from qlisp import R_all, X_all
+    assert X_all == U3("X")
+    payload=[R_all(param("p")), R_all(0.)]
+    bound = bind_layers(payload,ORDER,{"p":[.4,.5,.6]})
+    assert bound[1][0][1] == (0.,)*3
+    assert bind_layers(json.loads(json.dumps(bound)), ORDER) == bound
+    assert seq2mat([R_all(.3)],order=ORDER) == pytest.approx(
+        seq2mat([(("R",.3),i) for i in range(3)]))
+    for v in ([.1,.2],[0,0,float("nan")], True, []):
+        with pytest.raises(ValueError):
+            bind_layers([R_all(v)],ORDER)

@@ -48,7 +48,17 @@ def idle(duration):
 
 
 read = layer("read")
-X_all = layer("X_all")
+
+
+def R_all(phases):
+    """One parallel pi/2 slot. Supply a phase in radians or one per register row."""
+    if isinstance(phases, Real):
+        return layer("R_all", _number(phases))
+    if isinstance(phases, (list, tuple)) and len(phases) == 2 and phases[0] == "param":
+        return layer("R_all", param(phases[1]))
+    if not isinstance(phases, (list, tuple, np.ndarray)) or np.ndim(phases) != 1 or not len(phases):
+        raise ValueError("Expected a phase or a nonempty phase vector")
+    return layer("R_all", tuple(map(_number, phases)))
 
 
 def _payload(value):
@@ -88,6 +98,9 @@ def U3(*angles, **by_qubit):
             return layer("u3", *_triple(value))
         return layer("u3", _payload(value))
     raise ValueError("Expected three angles or a single U3 table")
+
+
+X_all = U3("X")
 
 
 def bind_layers(circuit, order, parameters=None):
@@ -147,6 +160,14 @@ def bind_layers(circuit, order, parameters=None):
             if rows[:1] == ("param",) or len(rows) != len(order):
                 raise ValueError(f"Expected {len(order)} U3 rows")
             result.append(layer(name, rows))
+        elif name == "R_all":
+            if len(args) != 1:
+                raise ValueError("R_all takes a phase or a vector")
+            value = R_all(args[0])[0][1]
+            rows = (value,) * len(order) if isinstance(value, Real) else value
+            if len(rows) != len(order) or rows[0] == "param":
+                raise ValueError(f"Expected {len(order)} R phases")
+            result.append(layer(name, rows))
         elif name == "idle":
             if len(args) != 1:
                 raise ValueError("idle takes a duration in seconds")
@@ -181,6 +202,8 @@ def expand_layers(circuit, order, patterns=None, parameters=None):
         name, *args = (gate,) if isinstance(gate, str) else gate
         if name == "u3":
             result.extend((("u3", *a), i) for i, a in enumerate(args[0]))
+        elif name == "R_all":
+            result.extend((("R", phi), i) for i, phi in enumerate(args[0]))
         elif name == "idle":
             result.append((("Delay", args[0]), tuple(range(len(order)))))
         elif args:
